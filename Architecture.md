@@ -3,52 +3,70 @@
 ## תרשים מערכת
 
 ```text
-┌─────────────────┐      ┌──────────────────────┐      ┌──────────────────────────┐
-│  Web UI (HTML)  │ ───► │  FastAPI Backend     │ ───► │  LLM (Ollama / OpenAI)   │
-│ static/index.html│      │  app/main.py         │      │  תכנון עלילה ונכסים     │
-└─────────────────┘      │  app/service.py      │      └──────────────────────────┘
-                         │                      │      ┌──────────────────────────┐
-┌─────────────────┐      │  app/reader_api.py   │ ───► │  ComfyUI Server          │
-│ Tachiyomi / OPDS│ ◄─── │  (LANraragi + OPDS)  │      │  ייצור נכסים ופאנלים    │
-└─────────────────┘      └──────────┬───────────┘      └──────────────────────────┘
-                                    ▼
-                         ┌──────────────────────┐
-                         │  outputs/<project>/  │
-                         │  + global_assets/    │
-                         └──────────────────────┘
+┌──────────────────┐      ┌──────────────────────┐      ┌──────────────────────────┐
+│  Web UI (4 Tabs) │ ───► │  FastAPI Backend     │ ───► │  LLM (OpenAI-compatible) │
+│ static/index.html│      │  app/main.py         │      │  תכנון היררכי ונכסים     │
+└──────────────────┘      │  app/service.py      │      └──────────────────────────┘
+                          │                      │      ┌──────────────────────────┐
+┌──────────────────┐      │  app/reader_api.py   │ ───► │  ComfyUI Server          │
+│ Tachiyomi / OPDS │ ◄─── │  (LANraragi + OPDS)  │      │  ייצור נכסים ופאנלים    │
+└──────────────────┘      └──────────┬───────────┘      └──────────────────────────┘
+                                     ▼
+                          ┌──────────────────────┐
+                          │  outputs/<project>/  │
+                          │  + global_assets/    │
+                          └──────────────────────┘
 ```
 
 ## זרימת עבודה (Pipeline)
 
-1. **תכנון מקדים (`POST /api/plan`)**:
-   - `app/llm_client.py` מבצע תכנון היררכי ורקורסיבי (עד 100 עמודים).
-   - מחולצים נכסי רציפות (דמויות ומקומות) עם תיאור ויזואלי באנגלית עבור מחולל התמונות.
-   - כל פאנל כולל תיאור סצנה באנגלית, `scene_views` (1–3 פריימים עוקבים), ודיאלוג/קריינות בשפת המשתמש (`he` או `en`).
-2. **ייצור אסינכרוני (`POST /api/generate/start`)**:
-   - **שלב א' — נכסי רציפות**: יצירת תמונות reference לדמויות ולמקומות ושמירתן ב-`outputs/<project_id>/assets/` וגם בבנק הגלובלי `outputs/global_assets/` (`registry.json`).
-   - **שלב ב' — ייצור פאנלים**: הזרקת תיאורי הדמויות והפעולה לתוך ה-Workflow של ComfyUI. אם ה-Workflow תומך ב-`__REFERENCE_IMAGE__` (IPAdapter), תמונת הרפרנס המתאימה מועלית אוטומטית ל-ComfyUI.
-   - **שלב ג' — הרכבת טקסט (`app/text_overlay.py`)**: דיאלוג וקריינות מתווספים ברצועות נפרדות מחוץ לאיור באמצעות `Pillow` ו-`python-bidi` (לתיקון RTL בעברית) על הפריים הראשון של הסצנה.
-3. **עריכה וייצוא**:
-   - ניתן לחדש פאנל בודד (`POST /api/generate/panel`) או לייבא נכסים מבנק הנכסים הגלובלי (`POST /api/assets/import`).
-   - ניתן לייצא ל-`CBZ` (כולל `ComicInfo.xml`), `ZIP`, `JSON` או `Markdown`.
+### 1. תכנון מקדים (`POST /api/plan`)
+- מקבל `PlanRequest`: בריף (`1–12,000` תווים), מספר צ׳פטרים (`pages`: `1–100`), מספר פאנלים בצ׳פטר (`panels_per_page`: `1–16`), סגנון (`style`), מצב צבע (`color` / `bw`) ושפה (`he` / `en`).
+- **מנוע תכנון היררכי (`app/llm_client.py`)**:
+  - שלב ראשון (`_create_outline`): הפקת כותרת, קשת עלילה ראשית ונכסי רציפות (דמויות ומקומות) עם תיאור ויזואלי באנגלית.
+  - פיצול רקורסיבי (`_expand_range_recursive`): כאשר מספר הצ׳פטרים גדול מ-`MAX_LEAF_CHAPTERS` (`6`), הטווח מפוצל עד `BRANCH_FACTOR` (`6`) קשתות משנה ברקורסיה לשמירה על קצב עלילתי עד הסוף.
+  - פירוט פאנלים (`_create_single_page`): כל צ׳פטר מופק עם הקשר של הצ׳פטר הקודם והצ׳פטר הבא. ה-prompt הוויזואלי נאכף באנגלית, בעוד התיאור, הדיאלוג והקריינות נשמרים בשפת הממשק שנבחרה.
+  - במקרה של כשל בפנייה ל-LLM קיים מנגנון גיבוי (`_fallback_outline` ו-fallback לפאנלים) כך שהתכנון אינו קורס.
+
+### 2. ייצור אסינכרוני (`POST /api/generate/start`)
+- **נכסי רציפות**: לפני ייצור הפאנלים, כל נכס מרונדר לתמונה ונשמר ב-`outputs/<project_id>/assets/{characters|locations}/` ובמקביל מועתק לבנק הגלובלי ב-`outputs/global_assets/{characters|locations}/` ונרשם ב-`outputs/global_assets/registry.json`.
+- **ייצור פאנלים**:
+  - עבור כל פאנל רצים על `panel.scene_views` (עד `3` פריימים לפאנל, או `[panel.prompt]` כברירת מחדל).
+  - מצב סגנון: קיימים 3 פריסטים מובנים (`japanese_manga`, `american_comics`, `realistic_comic`), ובסגנונות חופשיים מוסרות מילות layout שעלולות לגרום לייצור דף קומיקס שלם במקום פאנל בודד.
+  - אם ה-Workflow תומך ב-`__REFERENCE_IMAGE__`, `_reference_bytes()` בוחר בנכס המתאים ביותר לפי שם/מילות מפתח (ובברירת מחדל בנכס הדמות הראשון), מעלה אותו ל-ComfyUI (`/upload/image`), ומבצע fallback לתבנית SDXL קומפקטית (`512x512`, `20` צעדים, `cfg=6.0`) במקרה של שגיאת Out-of-Memory ב-GPU.
+- **הרכבת טקסט (`app/text_overlay.py`)**:
+  - על הפריים הראשון בכל פאנל (`view_index == 1`), `compose_panel()` מדביקה פס קריינות כהה **מעל** התמונה ורצועות דיאלוג לבנות עם מסגרת **מתחת** לתמונה — כך שטקסט לא מסתיר את האיור.
+  - טקסט בעברית עובר המרה עם `python-bidi` (`get_display`) ומיושר לימין (`anchor="ra"`).
+
+### 3. עריכה וייצוא
+- **ממשק הדפדפן (`static/index.html`)** כולל 4 טאבים: `1. תכנון מקדים`, `2. יצירה מדורגת`, `3. בנק נכסים גלובלי`, `4. ייצוא`.
+- ניתן לשמור שינויים בתכנון (`POST /api/projects/{project_id}/save`), לייבא נכסים מהבנק הגלובלי (`POST /api/assets/import`), ולייצר מחדש פאנל/זווית ספציפית (`POST /api/generate/panel`).
+- **פורמטי ייצוא (`GET /api/projects/{project_id}/export`)**:
+  - `cbz`: ארכיון זיפ עם תמונות ממוספרות (`0001.png`, `0002.png`...) וקובץ `ComicInfo.xml` הכולל `Title`, `Summary`, `Year`, `PageCount`.
+  - `zip`: ארכיון מלא של תיקיית הפרויקט.
+  - `json`: קובץ `project.json`.
+  - `markdown`: קובץ `script.md` עם פירוט הצ׳פטרים, הפאנלים וה-prompts.
 
 ## מבנה הקבצים בפרויקט
 
 ```text
 ├── app/
-│   ├── main.py             # נקודת הכניסה של FastAPI וכל ה-routes
-│   ├── config.py           # טעינת משתני סביבה (.env) והגדרת נתיבים
-│   ├── models.py           # מודלי Pydantic לבקשות, תכנון, נכסים ופאנלים
-│   ├── llm_client.py       # תקשורת עם LLM (תכנון היררכי וחילוץ JSON)
-│   ├── comfyui_client.py   # תקשורת עם ComfyUI API, הזרקת placeholders ובדיקת nodes
-│   ├── service.py          # לוגיקת יצירת פרויקטים, jobs, בנק נכסים וייצוא
-│   ├── text_overlay.py     # הרכבת דיאלוג וקריינות עם Pillow ותמיכת RTL
-│   └── reader_api.py       # שרת קוראים תואם LANraragi API ו-OPDS 1.2
+│   ├── main.py             # נקודת הכניסה של FastAPI, CORS, StaticFiles ו-routes
+│   ├── config.py           # טעינת .env והגדרת OUTPUT_DIR / WORKFLOW_DIR / GLOBAL_ASSETS_DIR
+│   ├── models.py           # מודלי Pydantic (PlanRequest, Panel, ReferenceAsset, BookPlan...)
+│   ├── llm_client.py       # תכנון היררכי מול OpenAI-compatible Chat Completions API
+│   ├── comfyui_client.py   # הזרקת placeholders, בדיקת nodes, העלאת רפרנס ו-release_comfy_memory
+│   ├── service.py          # jobs אסינכרוניים, בנק נכסים, חידוש פאנל בודד וייצוא
+│   ├── text_overlay.py     # הרכבת קריינות ודיאלוג עם Pillow + python-bidi
+│   └── reader_api.py       # שרת קריאה תואם LANraragi API ו-OPDS 1.2
 ├── static/
-│   └── index.html          # ממשק המשתמש המלא (תכנון, יצירה/עריכה, בנק נכסים)
+│   └── index.html          # ממשק המשתמש (4 טאבים)
 ├── workflows/              # תבניות ComfyUI בפורמט API JSON
-├── tests/                  # בדיקות יחידה (pytest)
-├── ComicsAI.bat            # לוח בקרה אינטראקטיבי להרצה מקומית והגדרת שרתים
-├── .env.example            # תבנית הגדרות סביבה
+├── tests/
+│   ├── conftest.py
+│   ├── test_core.py
+│   └── test_reader_api.py
+├── ComicsAI.bat            # לוח בקרה אינטראקטיבי ל-Windows
+├── .env.example            # תבנית משתני סביבה
 └── requirements.txt        # תלויות Python
 ```

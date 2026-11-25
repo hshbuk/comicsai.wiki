@@ -1,25 +1,27 @@
 # Workflows של ComfyUI
 
-כל ה-Workflows של ComfyUI נשמרים בתיקיית `workflows/` בפורמט **API JSON** (Export API מתוך ComfyUI, ולא קובץ ה-UI הרגיל).
+כל ה-Workflows נשמרים בתיקיית `workflows/` בפורמט **ComfyUI API JSON** (ייצוא באמצעות *Save (API Format)* בממשק ComfyUI).
 
-## Workflows מובנים
+## קבצי ה-Workflow הקיימים בתיקייה
 
-- `single_panel_sdxl_api.json` — ייצור פאנל יחיד במודל SDXL.
-- `single_panel_sdxl_ipadapter_api.json` — ייצור פאנל יחיד עם IPAdapter לשימוש בתמונת reference של דמות/מקום (דורש CLIP Vision מותקן ב-ComfyUI).
-- `h3_single_panel_api.json` — תבנית H3 לפאנל יחיד.
-- `example_flux_txt2img_api.json` — דוגמה ל-Flux.
-- `comic_page_make_api.json` — ניסיוני (משתמש ב-node `Generate Comic` ליצירת עמוד שלם; אינו ברירת המחדל).
+| קובץ | פירוט טכני לפי ה-JSON | הערות ודרישות |
+|---|---|---|
+| `single_panel_sdxl_api.json` | `CheckpointLoaderSimple` (`sd_xl_base_1.0.safetensors`), `EmptyLatentImage` (`768x768`), `KSampler` (`28` צעדים, `cfg=6.5`, `euler`) | **ברירת המחדל** (`GenerateRequest.workflow`). אינו דורש IPAdapter. |
+| `single_panel_sdxl_ipadapter_api.json` | `sd_xl_base_1.0.safetensors` + `IPAdapterUnifiedLoader` (`PLUS (high strength)`) + `IPAdapterAdvanced` (`weight=0.25`, `end_at=0.45`), `512x512`, `20` צעדים, `cfg=6.0` | דורש תוסף IPAdapter ומודל CLIP Vision מתאים מותקנים ב-ComfyUI. משתמש ב-`__REFERENCE_IMAGE__`. |
+| `h3_single_panel_api.json` | `MiniMaxH3Loader` (`minimax_h3_image.gguf`), `LoadImage` (`__REFERENCE_IMAGE__`), `MiniMaxH3ReferenceSampler` (`832x1216`, `20` צעדים, `guidance_scale=5.0`) | תבנית אופציונלית; דורשת התקנה מראש של custom nodes של MiniMax H3 והמודל המתאים ב-ComfyUI. |
+| `example_flux_txt2img_api.json` | תבנית דוגמה כללית עם `CheckpointLoaderSimple` (`YOUR_CHECKPOINT.safetensors`), `768x1024`, `20` צעדים | תבנית שלד בלבד להתאמה ידנית (נדרש להחליף את שם ה-checkpoint ולחבר `model` ב-KSampler לפי המודל שלכם). |
+| `comic_page_make_api.json` | משתמש ב-node המותאם `Generate Comic` | נשמר לניסוי בלבד; **חסום ביצירת פאנלים** על ידי `ensure_panel_workflow()` כי הוא מייצר דף שלם במקום פאנל יחיד. |
 
 ## Placeholders נתמכים
 
-בתוך קובץ ה-JSON של ה-Workflow ניתן להציב את המחרוזות הבאות, והשרת יחליף אותן אוטומטית בזמן אמת:
+הפונקציה `prepare_workflow()` ב-`app/comfyui_client.py` מחליפה רקורסיבית בכל עץ ה-JSON את המחרוזות הבאות:
 
-| Placeholder | משמעות |
+| Placeholder | החלפה |
 |---|---|
 | `__PROMPT__` | הפרומפט החיובי של הפאנל או הנכס |
 | `__NEGATIVE_PROMPT__` | הפרומפט השלילי |
-| `__SEED__` | ערך ה-seed המספרי |
-| `__REFERENCE_IMAGE__` | שם הקובץ של תמונת הרפרנס שהועלתה ל-ComfyUI |
+| `__SEED__` | ערך ה-seed המספרי (כמספר שלם אם הערך הוא `"__SEED__"` בלבד, או כמחרוזת בתוך טקסט) |
+| `__REFERENCE_IMAGE__` | שם הקובץ של תמונת הרפרנס שהועלתה ל-ComfyUI דרך `/upload/image` |
 
-## בדיקת תקינות Workflow
-לפני יצירה ניתן לבדוק דרך הממשק או דרך `GET /api/workflows/{name}/validate` שכל ה-nodes הנדרשים ב-Workflow אכן מותקנים בשרת ComfyUI.
+## בדיקת תקינות ואבחון (`validate`)
+לפני יצירה אפשר ללחוץ על **"בדוק workflow"** בממשק (או לפנות ל-`GET /api/workflows/{name}/validate`). השרת משווה את שמות ה-`class_type` שב-JSON מול `/object_info` ב-ComfyUI ומחזיר רשימת `missing_nodes` אם חסרים תוספים/מודלים.
