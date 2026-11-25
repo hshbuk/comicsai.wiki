@@ -1,47 +1,49 @@
-# תיעוד API מלא
+**Language:** English | [[עברית|API-Reference-HE]]
 
-## ניהול ותכנון
+# API Reference
 
-| Method | Endpoint | קלט / פרמטרים | תיאור |
+## Planning & Generation
+
+| Method | Endpoint | Input / Parameters | Description |
 |---|---|---|---|
-| `GET` | `/api/health` | — | בדיקת תקינות השרת ורשימת ה-workflows הזמינים |
-| `POST` | `/api/plan` | `PlanRequest` (JSON) | יצירת תכנון קומיקס מובנה (`BookPlan`) |
-| `POST` | `/api/generate` | `GenerateRequest` (JSON) | יצירה סינכרונית של קומיקס שלם (מחזיר `GenerateResponse`) |
-| `POST` | `/api/generate/start` | `GenerateRequest` (JSON) | התחלת job אסינכרוני לייצור נכסים ופאנלים (מחזיר מידע על ה-job כולל `job_id` ו-`project_id`) |
-| `GET` | `/api/jobs/{job_id}` | `job_id` | בדיקת סטטוס והתקדמות של job פעיל בזיכרון |
-| `POST` | `/api/generate/panel` | `RegeneratePanelRequest` (JSON) | ייצור מחדש של פאנל/זווית ספציפית בפרויקט קיים |
+| `GET` | `/api/health` | — | Health check and list of available workflows |
+| `POST` | `/api/plan` | `PlanRequest` (JSON) | Generate a structured `BookPlan` |
+| `POST` | `/api/generate` | `GenerateRequest` (JSON) | Synchronous full comic generation (`GenerateResponse`) |
+| `POST` | `/api/generate/start` | `GenerateRequest` (JSON) | Start an async generation job (returns job state with `job_id` and `project_id`) |
+| `GET` | `/api/jobs/{job_id}` | `job_id` | Poll live progress of an active in-memory job |
+| `POST` | `/api/generate/panel` | `RegeneratePanelRequest` (JSON) | Regenerate a single panel or view in an existing project |
 
-## Workflows ונכסי רציפות
+## Workflows & Continuity Assets
 
-| Method | Endpoint | קלט / פרמטרים | תיאור |
+| Method | Endpoint | Input / Parameters | Description |
 |---|---|---|---|
-| `GET` | `/api/workflows` | — | רשימת קובצי `.json` בתיקיית `workflows/` |
-| `GET` | `/api/workflows/{name}/validate` | `name` | אבחון מבנה ה-JSON ובדיקת `missing_nodes` מול ComfyUI |
-| `POST` | `/api/workflows/upload` | `file` (multipart `.json`) | העלאת קובץ workflow חדש לתיקיית `workflows/` |
-| `GET` | `/api/assets` | — | רשימת הנכסים הגלובליים התקפים מתוך `outputs/global_assets/registry.json` |
-| `POST` | `/api/assets/import` | `ImportAssetRequest` (`project_id`, `asset_id`) | ייבוא נכס קיים מהבנק הגלובלי לתוך `project.json` של פרויקט |
+| `GET` | `/api/workflows` | — | List `.json` workflow files in `workflows/` |
+| `GET` | `/api/workflows/{name}/validate` | `name` | Validate workflow JSON structure and check `missing_nodes` against ComfyUI |
+| `POST` | `/api/workflows/upload` | `file` (multipart `.json`) | Upload a new API-format workflow file |
+| `GET` | `/api/assets` | — | List valid global assets from `outputs/global_assets/registry.json` |
+| `POST` | `/api/assets/import` | `ImportAssetRequest` (`project_id`, `asset_id`) | Import a global asset into an existing project's `project.json` |
 
-## פרויקטים וייצוא
+## Projects & Export
 
-| Method | Endpoint | קלט / פרמטרים | תיאור |
+| Method | Endpoint | Input / Parameters | Description |
 |---|---|---|---|
-| `GET` | `/api/projects` | — | רשימת פרויקטים מתוך `outputs/*/project.json` |
-| `GET` | `/api/projects/{project_id}` | `project_id` | טעינת `project.json` המלא של הפרויקט |
-| `POST` | `/api/projects/{project_id}/save` | `BookPlan` (JSON) | שמירת עדכוני תכנון ל-`project.json` |
-| `GET` | `/api/projects/{project_id}/export` | query: `format` (`zip` \| `cbz` \| `json` \| `markdown`, ברירת מחדל: `zip`) | ייצוא הפרויקט בפורמט המבוקש |
+| `GET` | `/api/projects` | — | List saved projects from `outputs/*/project.json` |
+| `GET` | `/api/projects/{project_id}` | `project_id` | Load full `project.json` |
+| `POST` | `/api/projects/{project_id}/save` | `BookPlan` (JSON) | Save plan edits to `project.json` |
+| `GET` | `/api/projects/{project_id}/export` | query: `format` (`zip` \| `cbz` \| `json` \| `markdown`, default `zip`) | Export project in the requested format |
 
-## שרת קריאה (LANraragi & OPDS)
+## Reader Server (LANraragi & OPDS)
 
-| Method | Endpoint | קלט / פרמטרים | תיאור |
+| Method | Endpoint | Input / Parameters | Description |
 |---|---|---|---|
-| `GET` | `/api/info` | — | פרטי השרת במבנה LANraragi (`name`, `version`, `has_password`, `archives_per_page`) |
-| `GET` | `/api/categories` | — | מחזיר רשימת קטגוריות (`[]`) |
-| `GET` | `/api/archives` | — | רשימת כל הפרויקטים הכוללים דפים |
-| `GET` | `/api/search` | query: `filter`, `start`, `sortby`, `order` | חיפוש, סינון ומיון פרויקטים בפורמט LANraragi |
-| `GET` | `/api/search/random` | query: `count` (`1–50`, ברירת מחדל `5`) | שליפת פרויקטים מתוך הספרייה |
-| `GET` | `/api/archives/{arcid}/metadata` | `arcid` | מטא-דאטה של פרויקט |
-| `GET` | `/api/archives/{arcid}/thumbnail` | `arcid` | התמונה הראשונה של הפרויקט |
-| `GET` | `/api/archives/{arcid}/files` | `arcid` | רשימת כתובות הדפים של הפרויקט |
-| `GET` | `/api/archives/{arcid}/page` | `arcid`, query: `path` | קבלת קובץ התמונה של דף ספציפי |
-| `GET` | `/api/archives/{arcid}/download` | `arcid` | הורדת ארכיון `.cbz` של הפרויקט |
-| `GET` | `/opds` | — | פיד OPDS 1.2 (Atom XML) עם קישורי תמונה והורדת `.cbz` |
+| `GET` | `/api/info` | — | LANraragi server metadata (`name`, `version`, `has_password`, `archives_per_page`) |
+| `GET` | `/api/categories` | — | Returns category list (`[]`) |
+| `GET` | `/api/archives` | — | List all projects that have generated pages |
+| `GET` | `/api/search` | query: `filter`, `start`, `sortby`, `order` | Search, filter, and sort projects in LANraragi format |
+| `GET` | `/api/search/random` | query: `count` (`1–50`, default `5`) | Return sample projects from the library |
+| `GET` | `/api/archives/{arcid}/metadata` | `arcid` | Project metadata entry |
+| `GET` | `/api/archives/{arcid}/thumbnail` | `arcid` | First page image of the project |
+| `GET` | `/api/archives/{arcid}/files` | `arcid` | Ordered list of page image URLs |
+| `GET` | `/api/archives/{arcid}/page` | `arcid`, query: `path` | Serve a specific page image |
+| `GET` | `/api/archives/{arcid}/download` | `arcid` | Download the project `.cbz` archive |
+| `GET` | `/opds` | — | OPDS 1.2 Atom XML catalog with thumbnails and `.cbz` acquisition links |

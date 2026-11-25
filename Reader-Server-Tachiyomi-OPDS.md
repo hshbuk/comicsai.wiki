@@ -1,34 +1,36 @@
-# שרת קריאה מקומי (Tachiyomi / Mihon / Aniyomi / OPDS)
+**Language:** English | [[עברית|Reader-Server-Tachiyomi-OPDS-HE]]
 
-המודול `app/reader_api.py` חושף את כל הפרויקטים בתיקיית `outputs/` (שיש להם לפחות תמונה קיימת אחת ב-`project.json`) לקוראי קומיקס ומנגה ברשת הביתית, ללא צורך בהעברת קבצים ידנית או בחשיפה לאינטרנט החיצוני.
+# Local Reader Server (Tachiyomi / Mihon / Aniyomi / OPDS)
 
-## הכנת השרת
-1. הפעילו את השרת עם האזנה לרשת הביתית (`--host 0.0.0.0 --port 8000`, או אפשרות `[1]` ב-`ComicsAI.bat`).
-2. ודאו שהמחשב והטלפון מחוברים לאותה רשת Wi-Fi ביתית (ושפורט `8000` מאושר בחומת האש של Windows במידת הצורך).
-3. העתיקו את כתובת ה-LAN שמופיעה ב-`ComicsAI.bat` (למשל `http://192.168.1.25:8000`).
+`app/reader_api.py` exposes all generated projects in `outputs/` (that have at least one existing image in `project.json`) to comic and manga readers on your home network, with no manual file copying or public internet exposure.
+
+## Server Setup
+1. Start the server listening on your home network (`--host 0.0.0.0 --port 8000`, or option `[1]` in `ComicsAI.bat`).
+2. Make sure your PC and phone are on the same home Wi-Fi network (and allow port `8000` in Windows Firewall if prompted).
+3. Copy the LAN URL shown in `ComicsAI.bat` (for example, `http://192.168.1.25:8000`).
 
 ---
 
-## חיבור ל-Tachiyomi / Mihon / Aniyomi (באמצעות LANraragi)
+## Connecting Tachiyomi / Mihon / Aniyomi (via LANraragi)
 
-השרת מממש את ה-endpoints הבסיסיים של **LANraragi API** (ללא סיסמה — `has_password: "0"`):
+The server implements the core **LANraragi API** endpoints (passwordless mode: `has_password: "0"`):
 
-1. התקינו באפליקציה את ההרחבה הרשמית **LANraragi**.
-2. בהגדרות ההרחבה הזינו בכתובת השרת את כתובת ה-LAN המקומית:
+1. Install the official **LANraragi** extension in your reader app.
+2. Open the extension settings and set the server URL to your LAN address:
    ```text
    http://<LAN_IP>:8000
    ```
-3. השאירו את שדה ה-API Key / סיסמה ריק.
-4. כל פרויקט מופיע עם כותרת (`plan.title`), תגיות סגנון/שפה (`style:...`, `language:...`, `source:comics-ai`), תקציר (`request.brief`), תמונת שער (התמונה הראשונה בפרויקט) ורשימת כל הדפים לפי הסדר.
+3. Leave the API Key / password field empty.
+4. Refresh the source — each project appears with its title (`plan.title`), tags (`style:...`, `language:...`, `source:comics-ai`), summary (`request.brief`), cover thumbnail (first generated image), and ordered pages.
 
 ---
 
-## חיבור לקוראי OPDS
+## Connecting OPDS Readers
 
-עבור אפליקציות התומכות בתקן **OPDS 1.2** (כגון KOReader, Panels, Moon+ Reader):
+For apps supporting **OPDS 1.2** (such as KOReader, Panels, or Moon+ Reader):
 
-1. הוסיפו קטלוג OPDS חדש בכתובת:
+1. Add a new OPDS catalog pointing to:
    ```text
    http://<LAN_IP>:8000/opds
    ```
-2. כל פרויקט בפיד כולל תמונת שער וקישור ישיר (`acquisition`) להורדת קובץ `.cbz` (`/api/projects/{id}/export?format=cbz`) המכיל `ComicInfo.xml` ותמונות ממוספרות (`0001.png`, `0002.png`...).
+2. Each project entry includes a cover thumbnail and a direct `acquisition` link to download the `.cbz` archive (`/api/projects/{id}/export?format=cbz`) containing `ComicInfo.xml` and sequentially numbered pages (`0001.png`, `0002.png`...).

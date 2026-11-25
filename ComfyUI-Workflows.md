@@ -1,27 +1,29 @@
-# Workflows של ComfyUI
+**Language:** English | [[עברית|ComfyUI-Workflows-HE]]
 
-כל ה-Workflows נשמרים בתיקיית `workflows/` בפורמט **ComfyUI API JSON** (ייצוא באמצעות *Save (API Format)* בממשק ComfyUI).
+# ComfyUI Workflows
 
-## קבצי ה-Workflow הקיימים בתיקייה
+All workflows are stored in `workflows/` in **ComfyUI API JSON** format (*Save (API Format)* in the ComfyUI UI).
 
-| קובץ | פירוט טכני לפי ה-JSON | הערות ודרישות |
+## Included Workflow Files
+
+| File | Technical Details | Notes & Requirements |
 |---|---|---|
-| `single_panel_sdxl_api.json` | `CheckpointLoaderSimple` (`sd_xl_base_1.0.safetensors`), `EmptyLatentImage` (`768x768`), `KSampler` (`28` צעדים, `cfg=6.5`, `euler`) | **ברירת המחדל** (`GenerateRequest.workflow`). אינו דורש IPAdapter. |
-| `single_panel_sdxl_ipadapter_api.json` | `sd_xl_base_1.0.safetensors` + `IPAdapterUnifiedLoader` (`PLUS (high strength)`) + `IPAdapterAdvanced` (`weight=0.25`, `end_at=0.45`), `512x512`, `20` צעדים, `cfg=6.0` | דורש תוסף IPAdapter ומודל CLIP Vision מתאים מותקנים ב-ComfyUI. משתמש ב-`__REFERENCE_IMAGE__`. |
-| `h3_single_panel_api.json` | `MiniMaxH3Loader` (`minimax_h3_image.gguf`), `LoadImage` (`__REFERENCE_IMAGE__`), `MiniMaxH3ReferenceSampler` (`832x1216`, `20` צעדים, `guidance_scale=5.0`) | תבנית אופציונלית; דורשת התקנה מראש של custom nodes של MiniMax H3 והמודל המתאים ב-ComfyUI. |
-| `example_flux_txt2img_api.json` | תבנית דוגמה כללית עם `CheckpointLoaderSimple` (`YOUR_CHECKPOINT.safetensors`), `768x1024`, `20` צעדים | תבנית שלד בלבד להתאמה ידנית (נדרש להחליף את שם ה-checkpoint ולחבר `model` ב-KSampler לפי המודל שלכם). |
-| `comic_page_make_api.json` | משתמש ב-node המותאם `Generate Comic` | נשמר לניסוי בלבד; **חסום ביצירת פאנלים** על ידי `ensure_panel_workflow()` כי הוא מייצר דף שלם במקום פאנל יחיד. |
+| `single_panel_sdxl_api.json` | `CheckpointLoaderSimple` (`sd_xl_base_1.0.safetensors`), `EmptyLatentImage` (`768x768`), `KSampler` (`28` steps, `cfg=6.5`, `euler`) | **Default** (`GenerateRequest.workflow`). No IPAdapter required. |
+| `single_panel_sdxl_ipadapter_api.json` | `sd_xl_base_1.0.safetensors` + `IPAdapterUnifiedLoader` (`PLUS (high strength)`) + `IPAdapterAdvanced` (`weight=0.25`, `end_at=0.45`), `512x512`, `20` steps, `cfg=6.0` | Requires IPAdapter custom nodes and a matching CLIP Vision model installed in ComfyUI. Uses `__REFERENCE_IMAGE__`. |
+| `h3_single_panel_api.json` | `MiniMaxH3Loader` (`minimax_h3_image.gguf`), `LoadImage` (`__REFERENCE_IMAGE__`), `MiniMaxH3ReferenceSampler` (`832x1216`, `20` steps, `guidance_scale=5.0`) | Optional template; requires MiniMax H3 custom nodes and model installed in ComfyUI. |
+| `example_flux_txt2img_api.json` | Minimal skeleton using `CheckpointLoaderSimple` (`YOUR_CHECKPOINT.safetensors`), `768x1024`, `20` steps | Example skeleton only; update the checkpoint name and wire the `model` input on `KSampler` to match your setup. |
+| `comic_page_make_api.json` | Uses custom node `Generate Comic` | Kept for reference only; **blocked during panel generation** by `ensure_panel_workflow()` because it generates full pages instead of single panels. |
 
-## Placeholders נתמכים
+## Supported Placeholders
 
-הפונקציה `prepare_workflow()` ב-`app/comfyui_client.py` מחליפה רקורסיבית בכל עץ ה-JSON את המחרוזות הבאות:
+`prepare_workflow()` in `app/comfyui_client.py` recursively replaces the following placeholders anywhere in the workflow JSON:
 
-| Placeholder | החלפה |
+| Placeholder | Replacement |
 |---|---|
-| `__PROMPT__` | הפרומפט החיובי של הפאנל או הנכס |
-| `__NEGATIVE_PROMPT__` | הפרומפט השלילי |
-| `__SEED__` | ערך ה-seed המספרי (כמספר שלם אם הערך הוא `"__SEED__"` בלבד, או כמחרוזת בתוך טקסט) |
-| `__REFERENCE_IMAGE__` | שם הקובץ של תמונת הרפרנס שהועלתה ל-ComfyUI דרך `/upload/image` |
+| `__PROMPT__` | Positive prompt for the panel or asset |
+| `__NEGATIVE_PROMPT__` | Negative prompt |
+| `__SEED__` | Numeric seed (inserted as an integer when the field equals `"__SEED__"`, or as a string inside text) |
+| `__REFERENCE_IMAGE__` | Filename of the reference image uploaded to ComfyUI via `/upload/image` |
 
-## בדיקת תקינות ואבחון (`validate`)
-לפני יצירה אפשר ללחוץ על **"בדוק workflow"** בממשק (או לפנות ל-`GET /api/workflows/{name}/validate`). השרת משווה את שמות ה-`class_type` שב-JSON מול `/object_info` ב-ComfyUI ומחזיר רשימת `missing_nodes` אם חסרים תוספים/מודלים.
+## Workflow Validation
+Before running generation, click **Validate Workflow** in the UI (or call `GET /api/workflows/{name}/validate`) to verify all `class_type` nodes against ComfyUI `/object_info` and detect any `missing_nodes`.

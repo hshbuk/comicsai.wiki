@@ -1,15 +1,17 @@
-# ארכיטקטורה וזרימת עבודה
+**Language:** English | [[עברית|Architecture-HE]]
 
-## תרשים מערכת
+# Architecture & Pipeline
+
+## System Diagram
 
 ```text
 ┌──────────────────┐      ┌──────────────────────┐      ┌──────────────────────────┐
 │  Web UI (4 Tabs) │ ───► │  FastAPI Backend     │ ───► │  LLM (OpenAI-compatible) │
-│ static/index.html│      │  app/main.py         │      │  תכנון היררכי ונכסים     │
+│ static/index.html│      │  app/main.py         │      │  Hierarchical planning   │
 └──────────────────┘      │  app/service.py      │      └──────────────────────────┘
                           │                      │      ┌──────────────────────────┐
 ┌──────────────────┐      │  app/reader_api.py   │ ───► │  ComfyUI Server          │
-│ Tachiyomi / OPDS │ ◄─── │  (LANraragi + OPDS)  │      │  ייצור נכסים ופאנלים    │
+│ Tachiyomi / OPDS │ ◄─── │  (LANraragi + OPDS)  │      │  Assets & panel renders  │
 └──────────────────┘      └──────────┬───────────┘      └──────────────────────────┘
                                      ▼
                           ┌──────────────────────┐
@@ -18,55 +20,48 @@
                           └──────────────────────┘
 ```
 
-## זרימת עבודה (Pipeline)
+## Pipeline
 
-### 1. תכנון מקדים (`POST /api/plan`)
-- מקבל `PlanRequest`: בריף (`min_length=1`), מספר צ׳פטרים (`pages >= 1`), מספר פאנלים בצ׳פטר (`panels_per_page >= 1`), סגנון (`style`), מצב צבע (`color` / `bw`) ושפה (`he` / `en`).
-- **מנוע תכנון היררכי (`app/llm_client.py`)**:
-  - שלב ראשון (`_create_outline`): הפקת כותרת, קשת עלילה ראשית ונכסי רציפות (דמויות ומקומות) עם תיאור ויזואלי באנגלית.
-  - פיצול רקורסיבי (`_expand_range_recursive`): כאשר מספר הצ׳פטרים גדול מ-`MAX_LEAF_CHAPTERS` (`6`), הטווח מפוצל עד `BRANCH_FACTOR` (`6`) קשתות משנה ברקורסיה לשמירה על קצב עלילתי עד הסוף.
-  - פירוט פאנלים (`_create_single_page`): כל צ׳פטר מופק עם הקשר של הצ׳פטר הקודם והצ׳פטר הבא. ה-prompt הוויזואלי נאכף באנגלית, בעוד התיאור, הדיאלוג והקריינות נשמרים בשפת הממשק שנבחרה.
-  - במקרה של כשל בפנייה ל-LLM קיים מנגנון גיבוי (`_fallback_outline` ו-fallback לפאנלים) כך שהתכנון אינו קורס.
+### 1. Story Planning (`POST /api/plan`)
+- Accepts `PlanRequest`: `brief` (`min_length=1`), `pages` (`>= 1` chapters), `panels_per_page` (`>= 1` panels per chapter), `style`, `color_mode` (`color` / `bw`), and `language` (`he` / `en`).
+- **Hierarchical Planner (`app/llm_client.py`)**:
+  - `_create_outline()` extracts a book title, global plot arc, and continuity `ReferenceAsset` items (characters and locations) with English visual descriptions.
+  - `_expand_range_recursive()` recursively subdivides chapter ranges larger than `MAX_LEAF_CHAPTERS` (`6`) into up to `BRANCH_FACTOR` (`6`) sub-arcs so pacing stays consistent across long stories.
+  - `_create_single_page()` generates panels for each chapter with context from the previous and next chapters. Image prompts are enforced in English, while descriptions, dialogue (`[:1]` line per panel), and narration use the requested language.
+  - Fallback outline and panel builders ensure planning degrades gracefully if an LLM request fails.
 
-### 2. ייצור אסינכרוני (`POST /api/generate/start`)
-- **נכסי רציפות**: לפני ייצור הפאנלים, כל נכס מרונדר לתמונה ונשמר ב-`outputs/<project_id>/assets/{characters|locations}/` ובמקביל מועתק לבנק הגלובלי ב-`outputs/global_assets/{characters|locations}/` ונרשם ב-`outputs/global_assets/registry.json`.
-- **ייצור פאנלים**:
-  - עבור כל פאנל רצים על `panel.scene_views` (או `[panel.prompt]` כברירת מחדל).
-  - מצב סגנון: קיימים 3 פריסטים מובנים (`japanese_manga`, `american_comics`, `realistic_comic`), ובסגנונות חופשיים מוסרות מילות layout שעלולות לגרום לייצור דף קומיקס שלם במקום פאנל בודד.
-  - אם ה-Workflow תומך ב-`__REFERENCE_IMAGE__`, `_reference_bytes()` בוחר בנכס המתאים ביותר לפי שם/מילות מפתח (ובברירת מחדל בנכס הדמות הראשון), מעלה אותו ל-ComfyUI (`/upload/image`), ומבצע fallback לתבנית SDXL קומפקטית (`512x512`, `20` צעדים, `cfg=6.0`) במקרה של שגיאת Out-of-Memory ב-GPU.
-- **הרכבת טקסט (`app/text_overlay.py`)**:
-  - על הפריים הראשון בכל פאנל (`view_index == 1`), `compose_panel()` מדביקה פס קריינות כהה **מעל** התמונה ורצועות דיאלוג לבנות עם מסגרת **מתחת** לתמונה — כך שטקסט לא מסתיר את האיור.
-  - טקסט בעברית עובר המרה עם `python-bidi` (`get_display`) ומיושר לימין (`anchor="ra"`).
+### 2. Async Generation (`POST /api/generate/start`)
+- **Continuity Assets**: Each asset is rendered first and saved to `outputs/<project_id>/assets/{characters|locations}/`, copied to `outputs/global_assets/{characters|locations}/`, and registered in `outputs/global_assets/registry.json`.
+- **Panel Rendering**:
+  - Iterates through `panel.scene_views` (or `[panel.prompt]` by default).
+  - Applies built-in style presets (`japanese_manga`, `american_comics`, `realistic_comic`) or sanitizes custom style strings via `_safe_visual_style()` to avoid multi-panel page layouts.
+  - When a workflow uses `__REFERENCE_IMAGE__`, `_reference_bytes()` selects the best matching asset, uploads it via ComfyUI `/upload/image`, and falls back to a compact `512x512` / `20`-step SDXL workflow if GPU memory runs out.
+- **Text Compositing (`app/text_overlay.py`)**:
+  - On the first view of each panel (`view_index == 1`), `compose_panel()` places a dark narration strip above the artwork and bordered white dialogue bands below it.
+  - Hebrew text is shaped with `python-bidi` (`get_display`) and right-aligned (`anchor="ra"`).
 
-### 3. עריכה וייצוא
-- **ממשק הדפדפן (`static/index.html`)** כולל 4 טאבים: `1. תכנון מקדים`, `2. יצירה מדורגת`, `3. בנק נכסים גלובלי`, `4. ייצוא`.
-- ניתן לשמור שינויים בתכנון (`POST /api/projects/{project_id}/save`), לייבא נכסים מהבנק הגלובלי (`POST /api/assets/import`), ולייצר מחדש פאנל/זווית ספציפית (`POST /api/generate/panel`).
-- **פורמטי ייצוא (`GET /api/projects/{project_id}/export`)**:
-  - `cbz`: ארכיון זיפ עם תמונות ממוספרות (`0001.png`, `0002.png`...) וקובץ `ComicInfo.xml` הכולל `Title`, `Summary`, `Year`, `PageCount`.
-  - `zip`: ארכיון מלא של תיקיית הפרויקט.
-  - `json`: קובץ `project.json`.
-  - `markdown`: קובץ `script.md` עם פירוט הצ׳פטרים, הפאנלים וה-prompts.
+### 3. Editing & Export
+- `static/index.html` provides 4 tabs: `1. Planning`, `2. Generation`, `3. Global Asset Bank`, and `4. Export`.
+- Users can save plan edits (`POST /api/projects/{project_id}/save`), import global assets (`POST /api/assets/import`), and regenerate a single panel (`POST /api/generate/panel`).
+- **Export formats (`GET /api/projects/{project_id}/export`)**: `cbz` (with `0001.png`... numbering and `ComicInfo.xml`), `zip`, `json`, and `markdown`.
 
-## מבנה הקבצים בפרויקט
+## Repository Layout
 
 ```text
 ├── app/
-│   ├── main.py             # נקודת הכניסה של FastAPI, CORS, StaticFiles ו-routes
-│   ├── config.py           # טעינת .env והגדרת OUTPUT_DIR / WORKFLOW_DIR / GLOBAL_ASSETS_DIR
-│   ├── models.py           # מודלי Pydantic (PlanRequest, Panel, ReferenceAsset, BookPlan...)
-│   ├── llm_client.py       # תכנון היררכי מול OpenAI-compatible Chat Completions API
-│   ├── comfyui_client.py   # הזרקת placeholders, בדיקת nodes, העלאת רפרנס ו-release_comfy_memory
-│   ├── service.py          # jobs אסינכרוניים, בנק נכסים, חידוש פאנל בודד וייצוא
-│   ├── text_overlay.py     # הרכבת קריינות ודיאלוג עם Pillow + python-bidi
-│   └── reader_api.py       # שרת קריאה תואם LANraragi API ו-OPDS 1.2
+│   ├── main.py             # FastAPI app, CORS, StaticFiles, and API routes
+│   ├── config.py           # Loads .env and defines OUTPUT_DIR / WORKFLOW_DIR / GLOBAL_ASSETS_DIR
+│   ├── models.py           # Pydantic models (PlanRequest, Panel, ReferenceAsset, BookPlan...)
+│   ├── llm_client.py       # Recursive story planner via OpenAI-compatible Chat Completions API
+│   ├── comfyui_client.py   # Placeholder substitution, node diagnostics, image upload, VRAM release
+│   ├── service.py          # Async jobs, asset bank, single-panel regeneration, and project export
+│   ├── text_overlay.py     # Pillow + python-bidi narration and dialogue strip compositing
+│   └── reader_api.py       # LANraragi-compatible API & OPDS 1.2 catalog server
 ├── static/
-│   └── index.html          # ממשק המשתמש (4 טאבים)
-├── workflows/              # תבניות ComfyUI בפורמט API JSON
-├── tests/
-│   ├── conftest.py
-│   ├── test_core.py
-│   └── test_reader_api.py
-├── ComicsAI.bat            # לוח בקרה אינטראקטיבי ל-Windows
-├── .env.example            # תבנית משתני סביבה
-└── requirements.txt        # תלויות Python
+│   └── index.html          # Single-page 4-tab UI
+├── workflows/              # ComfyUI API-format JSON workflows
+├── tests/                  # pytest test suite
+├── ComicsAI.bat            # Interactive Windows local control panel
+├── .env.example            # Environment variable template
+└── requirements.txt        # Python dependencies
 ```
