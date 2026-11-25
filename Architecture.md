@@ -21,7 +21,7 @@
 ## זרימת עבודה (Pipeline)
 
 ### 1. תכנון מקדים (`POST /api/plan`)
-- מקבל `PlanRequest`: בריף (`1–12,000` תווים), מספר צ׳פטרים (`pages >= 1`, ללא הגבלה מספרית קשיחה), מספר פאנלים בצ׳פטר (`panels_per_page`: `1–16`), סגנון (`style`), מצב צבע (`color` / `bw`) ושפה (`he` / `en`).
+- מקבל `PlanRequest`: בריף (`min_length=1`), מספר צ׳פטרים (`pages >= 1`), מספר פאנלים בצ׳פטר (`panels_per_page >= 1`), סגנון (`style`), מצב צבע (`color` / `bw`) ושפה (`he` / `en`).
 - **מנוע תכנון היררכי (`app/llm_client.py`)**:
   - שלב ראשון (`_create_outline`): הפקת כותרת, קשת עלילה ראשית ונכסי רציפות (דמויות ומקומות) עם תיאור ויזואלי באנגלית.
   - פיצול רקורסיבי (`_expand_range_recursive`): כאשר מספר הצ׳פטרים גדול מ-`MAX_LEAF_CHAPTERS` (`6`), הטווח מפוצל עד `BRANCH_FACTOR` (`6`) קשתות משנה ברקורסיה לשמירה על קצב עלילתי עד הסוף.
@@ -31,7 +31,7 @@
 ### 2. ייצור אסינכרוני (`POST /api/generate/start`)
 - **נכסי רציפות**: לפני ייצור הפאנלים, כל נכס מרונדר לתמונה ונשמר ב-`outputs/<project_id>/assets/{characters|locations}/` ובמקביל מועתק לבנק הגלובלי ב-`outputs/global_assets/{characters|locations}/` ונרשם ב-`outputs/global_assets/registry.json`.
 - **ייצור פאנלים**:
-  - עבור כל פאנל רצים על `panel.scene_views` (עד `3` פריימים לפאנל, או `[panel.prompt]` כברירת מחדל).
+  - עבור כל פאנל רצים על `panel.scene_views` (או `[panel.prompt]` כברירת מחדל).
   - מצב סגנון: קיימים 3 פריסטים מובנים (`japanese_manga`, `american_comics`, `realistic_comic`), ובסגנונות חופשיים מוסרות מילות layout שעלולות לגרום לייצור דף קומיקס שלם במקום פאנל בודד.
   - אם ה-Workflow תומך ב-`__REFERENCE_IMAGE__`, `_reference_bytes()` בוחר בנכס המתאים ביותר לפי שם/מילות מפתח (ובברירת מחדל בנכס הדמות הראשון), מעלה אותו ל-ComfyUI (`/upload/image`), ומבצע fallback לתבנית SDXL קומפקטית (`512x512`, `20` צעדים, `cfg=6.0`) במקרה של שגיאת Out-of-Memory ב-GPU.
 - **הרכבת טקסט (`app/text_overlay.py`)**:
