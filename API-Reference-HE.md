@@ -20,6 +20,7 @@
 | שיטה | כתובת | קלט ופרמטרים | תיאור |
 |---|---|---|---|
 | `GET` | `/api/workflows` | — | רשימת קובצי התבניות בתיקיית `workflows` |
+| `GET` | `/api/layouts` | — | רשימת 11 תבניות עימוד המנגה הזמינות |
 | `GET` | `/api/workflows/{name}/validate` | `name` | בדיקת תקינות ובדיקת צמתים חסרים מול ComfyUI |
 | `POST` | `/api/workflows/upload` | קובץ JSON | העלאת תבנית חדשה לשרת |
 | `GET` | `/api/assets` | — | רשימת הנכסים הגלובליים התקפים |
@@ -32,7 +33,7 @@
 | `GET` | `/api/projects` | — | רשימת הפרויקטים השמורים |
 | `GET` | `/api/projects/{project_id}` | `project_id` | טעינת קובץ הנתונים של פרויקט |
 | `POST` | `/api/projects/{project_id}/save` | `BookPlan` | שמירת שינויים בתכנון הפרויקט |
-| `GET` | `/api/projects/{project_id}/export` | פרמטר `format` (`zip`, `cbz`, `json`, `markdown`) | ייצוא הפרויקט בפורמט המבוקש |
+| `GET` | `/api/projects/{project_id}/export` | פרמטרים: `format`, ו־`layout` אופציונלי לעימוד מנגה בייצוא CBZ | ייצוא הפרויקט בפורמט המבוקש |
 
 ## שרת קריאה לטאצ'יומי ו־OPDS
 

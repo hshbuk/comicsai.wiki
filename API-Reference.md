@@ -18,6 +18,7 @@
 | Method | Endpoint | Input / Parameters | Description |
 |---|---|---|---|
 | `GET` | `/api/workflows` | — | List `.json` workflow files in `workflows/` |
+| `GET` | `/api/layouts` | — | List all 11 manga page layouts |
 | `GET` | `/api/workflows/{name}/validate` | `name` | Validate workflow JSON structure and check `missing_nodes` against ComfyUI |
 | `POST` | `/api/workflows/upload` | `file` (multipart `.json`) | Upload a new API-format workflow file |
 | `GET` | `/api/assets` | — | List valid global assets from `outputs/global_assets/registry.json` |
@@ -30,7 +31,7 @@
 | `GET` | `/api/projects` | — | List saved projects from `outputs/*/project.json` |
 | `GET` | `/api/projects/{project_id}` | `project_id` | Load full `project.json` |
 | `POST` | `/api/projects/{project_id}/save` | `BookPlan` (JSON) | Save plan edits to `project.json` |
-| `GET` | `/api/projects/{project_id}/export` | query: `format` (`zip` \| `cbz` \| `json` \| `markdown`, default `zip`) | Export project in the requested format |
+| `GET` | `/api/projects/{project_id}/export` | query: `format` (`zip` \| `cbz` \| `json` \| `markdown`, default `zip`), `layout` (optional manga layout id or `auto`) | Export project in the requested format |
 
 ## Reader Server (LANraragi & OPDS)
 
